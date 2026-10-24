@@ -60,21 +60,38 @@ to ours and the files would conflict.
 Neither is a guarantee: as shown above, the self-upgrade path turns conservative mode off. They make
 the normal case predictable.
 
-### 3. Where it lives: nextbsd-pkg (decided)
+### 3. Where it lives: source in nextbsd-contrib, packaging here (decided)
 
-nextbsd-pkg holds pkg's source and builds it, so the package manager lives with the repo it serves.
-The trust rule is defined, built and published in one place.
+nextbsd-pkg stays a pure pipeline. It turns the component repos' artifacts into packages and the
+repo, and compiles nothing itself. pkg's source lives with the other code NextBSD takes from other
+projects and ships in base.
 
-- **A frozen copy of the source:** `freebsd/pkg` is imported once at `2.8.4`, e.g. under `src/pkg/`,
-  with the NextBSD patch on top. It is updated **only** by a deliberate sync to a newer upstream
-  release: a vendor import, never an automatic follow. This is the first trial of the sync script and
-  skill pattern from [E22](https://github.com/nextbsd/nextbsd-userland/wiki/E22-Source-Split-Direction).
-- **The workflow builds it** in the FreeBSD VM nextbsd-pkg already uses, before packaging, for amd64
-  and arm64.
-- **It is packaged as `pkg`,** published in the NextBSD repo, and pulled in by `NextBSD-everything`.
-- **The workflow then uses this pkg itself** to run `pkg create` and `pkg repo`, so producing the
-  NextBSD repo no longer depends on FreeBSD's pkg either.
-- **Policy** (this page, the repo conf files and their priorities) lives here too.
+- **Source in nextbsd-contrib:** `freebsd/pkg` is imported once at `2.8.4`, e.g. under `src/pkg/`, with
+  the NextBSD patch on top. This **frozen copy** is updated **only** by a deliberate sync to a newer
+  upstream release (a vendor import, never an automatic follow). That is the first trial of the sync
+  script and skill pattern from
+  [E22](https://github.com/nextbsd/nextbsd-userland/wiki/E22-Source-Split-Direction).
+- **nextbsd-contrib builds it** for amd64 and arm64 with its other programs (`build-contrib.sh`) and
+  publishes it in its `continuous` artifacts.
+- **nextbsd-pkg packages it** as `pkg`, publishes it in the NextBSD repo, and pulls it into
+  `NextBSD-everything`.
+- **nextbsd-pkg can then run this pkg** for `pkg create` and `pkg repo`, so producing the NextBSD repo
+  no longer depends on FreeBSD's pkg either.
+- **The nextbsd-pkg README points to the source** ("pkg's source is in nextbsd-contrib, `src/pkg`"), so
+  anyone looking for pkg's code here finds it.
+- **Policy** (this page, the repo conf files and their priorities) lives in nextbsd-pkg.
+
+**If nextbsd-pkg is ever renamed** (e.g. to `nextbsd-pkg-repo`): every installed system's
+`NextBSD.conf` contains `https://github.com/nextbsd/nextbsd-pkg/releases/download/continuous-<arch>`.
+`build.sh` writes that file, and no package owns it, so `pkg upgrade` never changes it. GitHub
+redirects a renamed repo's old name, but only until a repo with that name is created again. Before
+any rename:
+- serve the repo from a stable address NextBSD controls (e.g. `pkg.nextbsd.org/<arch>`, redirecting to
+  the current release location); and/or
+- have a package own `NextBSD.conf` (e.g. the `pkg` package), so URL changes reach installed systems
+  through `pkg upgrade`.
+
+Never create a new repo named `nextbsd-pkg` after renaming this one.
 
 ### 4. Image changes (nextbsd `build.sh`)
 
@@ -105,9 +122,10 @@ The trust rule is defined, built and published in one place.
 
 ## Tickets (after review)
 
-1. nextbsd-pkg: import `freebsd/pkg` `2.8.4` as frozen source, with the NextBSD patch, and a sync
-   script and skill for deliberate upgrades.
-2. nextbsd-pkg: build it in the workflow for both arches, package it as `pkg`, add it to
-   `NextBSD-everything`, and use it to create the repo. Set repo priorities.
+1. nextbsd-contrib: import `freebsd/pkg` `2.8.4` as frozen source with the NextBSD patch, build it for
+   both arches in `build-contrib.sh`, and add a sync script and skill for deliberate upgrades.
+2. nextbsd-pkg: package `pkg` from the nextbsd-contrib artifact, add it to `NextBSD-everything`, use it
+   to create the repo, set repo priorities, and point the README at the source.
 3. nextbsd: remove `pkg` from `pkglist.txt`, and apply the decision on the FreeBSD repo's default.
 4. Optional: sign the NextBSD repo (question 4).
+5. Optional, before any rename of nextbsd-pkg: a stable repo URL and/or a package-owned `NextBSD.conf`.
