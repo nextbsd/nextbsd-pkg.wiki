@@ -1,5 +1,3 @@
-> These are developer notes. To use NextBSD, see the [documentation](https://www.nextbsd.org/documentation/).
-
 Welcome to the nextbsd-pkg wiki!
 
 ## Design notes
